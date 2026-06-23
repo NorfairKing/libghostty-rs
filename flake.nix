@@ -108,6 +108,13 @@
                 pkgs.libiconv
               ];
           }
+          // pkgs.lib.optionalAttrs pkgs.stdenv.isLinux {
+            # Nix's sandbox hides the host dynamic linker, so Zig's native libc
+            # detection fails and falls back to a libc whose headers it cannot
+            # find. Force the gnu ABI (keeping native arch/os/cpu) so the
+            # vendored libghostty-vt build does not rely on that detection.
+            LIBGHOSTTY_VT_SYS_ZIG_TARGET = "native-native-gnu";
+          }
           // pkgs.lib.optionalAttrs pkgs.stdenv.isDarwin {
             DEVELOPER_DIR = "${pkgs.apple-sdk}";
             SDKROOT = "${pkgs.apple-sdk.sdkroot}";
