@@ -74,6 +74,7 @@ fn main() {
     println!("cargo:rerun-if-env-changed=LIBGHOSTTY_VT_SYS_OPTIMIZE");
     println!("cargo:rerun-if-env-changed=GHOSTTY_SOURCE_DIR");
     println!("cargo:rerun-if-env-changed=GHOSTTY_ZIG_SYSTEM_DIR");
+    println!("cargo:rerun-if-env-changed=LIBGHOSTTY_VT_SYS_ZIG_TARGET");
     println!("cargo:rerun-if-env-changed=TARGET");
     println!("cargo:rerun-if-env-changed=HOST");
     println!("cargo:rerun-if-env-changed=DEBUG");
@@ -161,9 +162,19 @@ fn build_vendored(link_mode: LinkMode) {
             .arg(&zig_global_cache_dir);
     }
 
-    // Only pass -Dtarget when cross-compiling. For native builds, let zig
-    // auto-detect the host (matches how ghostty's own CMakeLists.txt works).
-    if target != host {
+    // An explicit zig target overrides the cross-compilation heuristic below.
+    // Sandboxed package builds (e.g. Nix) cannot run Zig's native libc
+    // detection because it probes the host dynamic linker, which the sandbox
+    // hides. That failure makes Zig fall back to a libc whose headers are not
+    // on the include path (`bits/alltypes.h file not found`), so the packaging
+    // forces a libc/ABI via this variable (e.g. `native-native-gnu`).
+    if let Some(zig_target) =
+        env::var_os("LIBGHOSTTY_VT_SYS_ZIG_TARGET").filter(|value| !value.is_empty())
+    {
+        build.arg(format!("-Dtarget={}", zig_target.to_string_lossy()));
+    } else if target != host {
+        // Only pass -Dtarget when cross-compiling. For native builds, let zig
+        // auto-detect the host (matches how ghostty's own CMakeLists.txt works).
         let zig_target = zig_target(&target);
         build.arg(format!("-Dtarget={zig_target}"));
     }
